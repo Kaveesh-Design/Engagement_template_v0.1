@@ -1,24 +1,30 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Music, VolumeX } from 'lucide-react'
-import { AmbientPianoFallback } from '../utils/sound'
+import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react'
+import { Play, Pause, Volume2, VolumeX } from 'lucide-react'
+import { RomanticAmbientSynth } from '../utils/sound'
 
 /**
- * Stylish floating music toggle.
- * - Starts ONLY after user interaction.
- * - Tries to load `audioUrl` (e.g. /audio/romantic-piano.mp3).
- * - Gracefully falls back to a soft synthesized ambient piano chord loop
- *   when the MP3 file is absent or cannot be played.
+ * Persistent romantic music controller.
+ * - Never autoplays before user interaction.
+ * - Exposes `start()` via ref so App can launch music directly inside the
+ *   ring-box click event (best compatibility on iOS Safari & mobile Chrome).
+ * - Uses `/audio/romantic-piano.mp3` when present, falling back cleanly
+ *   to a calm synthesized romantic piano & gentle violin progression.
  */
-export default function MusicPlayer({ audioUrl, trackTitle = 'Romantic Piano' }) {
+const MusicPlayer = forwardRef(function MusicPlayer(
+  { src, label = 'Romantic Music' },
+  ref
+) {
   const [isPlaying, setIsPlaying] = useState(false)
-  const [mode, setMode] = useState('uninitialized') // 'file' | 'synth' | 'uninitialized'
+  const [isMuted, setIsMuted] = useState(false)
+  const modeRef = useRef('none') // 'file' | 'synth' | 'none'
+  const mutedRef = useRef(false)
   const audioRef = useRef(null)
-  const fallbackRef = useRef(null)
+  const synthRef = useRef(null)
 
   useEffect(() => {
-    fallbackRef.current = new AmbientPianoFallback()
+    synthRef.current = new RomanticAmbientSynth()
     return () => {
-      if (fallbackRef.current) fallbackRef.current.stop()
+      synthRef.current?.stop()
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current = null
@@ -26,71 +32,101 @@ export default function MusicPlayer({ audioUrl, trackTitle = 'Romantic Piano' })
     }
   }, [])
 
-  const startPlayback = async () => {
-    if (mode === 'synth') {
-      fallbackRef.current?.start()
+  const startMusic = async () => {
+    if (modeRef.current === 'synth') {
+      synthRef.current?.setMuted(mutedRef.current)
+      synthRef.current?.start()
       setIsPlaying(true)
       return
     }
 
-    if (audioUrl) {
+    if (src) {
       try {
         if (!audioRef.current) {
-          const audio = new Audio(audioUrl)
+          const audio = new Audio(src)
           audio.loop = true
           audio.volume = 0.28
+          audio.muted = mutedRef.current
           audioRef.current = audio
         }
         await audioRef.current.play()
-        setMode('file')
+        modeRef.current = 'file'
         setIsPlaying(true)
         return
       } catch {
-        // File missing or blocked — switch cleanly to synthesized piano ambience
+        // Placeholder MP3 absent or blocked — fall back to romantic piano & violin synth
       }
     }
 
-    setMode('synth')
-    fallbackRef.current?.start()
+    modeRef.current = 'synth'
+    synthRef.current?.setMuted(mutedRef.current)
+    synthRef.current?.start()
     setIsPlaying(true)
   }
 
-  const stopPlayback = () => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-    }
-    fallbackRef.current?.stop()
+  const pauseMusic = () => {
+    audioRef.current?.pause()
+    synthRef.current?.stop()
     setIsPlaying(false)
   }
 
-  const toggleMusic = () => {
+  useImperativeHandle(ref, () => ({
+    start: () => {
+      if (!isPlaying) startMusic()
+    },
+    pause: pauseMusic,
+  }))
+
+  const togglePlay = () => {
     if (isPlaying) {
-      stopPlayback()
+      pauseMusic()
     } else {
-      startPlayback()
+      startMusic()
     }
   }
 
+  const toggleMute = () => {
+    const nextMuted = !mutedRef.current
+    mutedRef.current = nextMuted
+    setIsMuted(nextMuted)
+    if (audioRef.current) audioRef.current.muted = nextMuted
+    synthRef.current?.setMuted(nextMuted)
+  }
+
   return (
-    <button
-      type="button"
-      className={`music-toggle ${isPlaying ? 'is-playing' : ''}`}
-      onClick={toggleMusic}
-      aria-label={isPlaying ? `Pause ${trackTitle}` : `Play ${trackTitle}`}
-      aria-pressed={isPlaying}
-      title={isPlaying ? 'Pause romantic music' : 'Play romantic music'}
-    >
-      <span className="music-toggle__icon" aria-hidden="true">
-        {isPlaying ? <Music size={16} strokeWidth={1.6} /> : <VolumeX size={16} strokeWidth={1.6} />}
-      </span>
-      <span className="music-toggle__label">{isPlaying ? 'Music On' : 'Music Off'}</span>
+    <div className="music-controls" role="region" aria-label="Background music controls">
       {isPlaying && (
-        <span className="music-bars" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
+        <button
+          type="button"
+          className="music-btn music-btn--icon"
+          onClick={toggleMute}
+          aria-label={isMuted ? 'Unmute music' : 'Mute music'}
+          title={isMuted ? 'Unmute' : 'Mute'}
+        >
+          {isMuted ? <VolumeX size={16} strokeWidth={1.6} /> : <Volume2 size={16} strokeWidth={1.6} />}
+        </button>
       )}
-    </button>
+
+      <button
+        type="button"
+        className="music-btn"
+        onClick={togglePlay}
+        aria-label={isPlaying ? `Pause ${label}` : `Play ${label}`}
+        aria-pressed={isPlaying}
+        title={isPlaying ? 'Pause music' : 'Play music'}
+      >
+        {isPlaying ? <Pause size={15} strokeWidth={1.8} /> : <Play size={15} strokeWidth={1.8} />}
+        <span className="music-btn__label">{isPlaying ? 'Pause' : 'Music'}</span>
+        {isPlaying && !isMuted && (
+          <span className="music-bars" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+      </button>
+    </div>
   )
-}
+})
+
+export default MusicPlayer

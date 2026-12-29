@@ -88,7 +88,7 @@ export default function CoupleGallery({ data }) {
             {supporting.map((item, idx) =>
               renderFrame(
                 item,
-                idx === 2 ? 'gallery-frame--wide' : 'gallery-frame--portrait',
+                'gallery-frame--wide',
                 0.15 + idx * 0.1
               )
             )}

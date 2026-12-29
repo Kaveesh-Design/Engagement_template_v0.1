@@ -1,22 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { GoldDivider } from './BotanicalOrnaments'
 
-function computeTimeLeft(targetISO) {
+function getTimeRemaining(targetISO) {
   const target = new Date(targetISO).getTime()
   const now = Date.now()
-
-  if (Number.isNaN(target)) {
-    return { valid: false, finished: false, days: 0, hours: 0, minutes: 0, seconds: 0 }
+  if (Number.isNaN(target) || target <= now) {
+    return { finished: true, days: 0, hours: 0, minutes: 0, seconds: 0 }
   }
-
   const diff = target - now
-  if (diff <= 0) {
-    return { valid: true, finished: true, days: 0, hours: 0, minutes: 0, seconds: 0 }
-  }
-
   return {
-    valid: true,
     finished: false,
     days: Math.floor(diff / (1000 * 60 * 60 * 24)),
     hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
@@ -25,25 +17,21 @@ function computeTimeLeft(targetISO) {
   }
 }
 
-function pad(n) {
-  return String(n).padStart(2, '0')
-}
-
-function TimeUnit({ value, label }) {
-  const formatted = label === 'DAYS' ? String(value).padStart(2, '0') : pad(value)
+function CountdownUnit({ value, label }) {
+  const display = String(value).padStart(2, '0')
   return (
     <div className="countdown-unit">
-      <div className="countdown-unit__value-wrap">
+      <div className="countdown-unit__num-wrap">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
-            key={formatted}
-            className="countdown-unit__value gold-text"
-            initial={{ y: 12, opacity: 0 }}
+            key={display}
+            className="countdown-unit__num gold-text"
+            initial={{ y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -12, opacity: 0 }}
+            exit={{ y: -10, opacity: 0 }}
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
           >
-            {formatted}
+            {display}
           </motion.span>
         </AnimatePresence>
       </div>
@@ -53,54 +41,47 @@ function TimeUnit({ value, label }) {
 }
 
 /**
- * Live countdown section updating automatically every second.
+ * Live countdown section with champagne-gold numerals and forest-green labels.
  */
-export default function Countdown({ data }) {
-  const [timeLeft, setTimeLeft] = useState(() => computeTimeLeft(data.event.targetDateISO))
+export default function Countdown({ targetDateISO }) {
+  const [timeLeft, setTimeLeft] = useState(() => getTimeRemaining(targetDateISO))
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setTimeLeft(computeTimeLeft(data.event.targetDateISO))
+    const id = window.setInterval(() => {
+      setTimeLeft(getTimeRemaining(targetDateISO))
     }, 1000)
-    return () => window.clearInterval(timer)
-  }, [data.event.targetDateISO])
+    return () => window.clearInterval(id)
+  }, [targetDateISO])
 
   return (
-    <section id="countdown" className="countdown-section" aria-label="Countdown to the engagement">
-      <motion.div
-        className="countdown-inner"
-        initial={{ opacity: 0, y: 28 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.25 }}
-        transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <p className="eyebrow">Counting Down To Forever</p>
-        <h2 className="section-heading countdown-heading">Save The Date</h2>
-        <p className="countdown-target">{data.event.targetDateLabel}</p>
+    <motion.section
+      className="countdown-card"
+      aria-label="Countdown to engagement celebration"
+      initial={{ opacity: 0, y: 26 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <h2 className="countdown-card__heading">Counting Down To Our Celebration</h2>
 
-        <GoldDivider variant="diamond" />
-
-        {timeLeft.finished ? (
-          <div className="countdown-finished">
-            <p className="script-accent gold-text countdown-finished__title">
-              Today Is The Day!
-            </p>
-            <p className="section-subtitle">
-              We are celebrating the beginning of our forever right now.
-            </p>
-          </div>
-        ) : (
-          <div className="countdown-grid" role="timer" aria-live="off">
-            <TimeUnit value={timeLeft.days} label="DAYS" />
-            <span className="countdown-sep" aria-hidden="true" />
-            <TimeUnit value={timeLeft.hours} label="HOURS" />
-            <span className="countdown-sep" aria-hidden="true" />
-            <TimeUnit value={timeLeft.minutes} label="MINUTES" />
-            <span className="countdown-sep" aria-hidden="true" />
-            <TimeUnit value={timeLeft.seconds} label="SECONDS" />
-          </div>
-        )}
-      </motion.div>
-    </section>
+      {timeLeft.finished ? (
+        <div className="countdown-complete">
+          <p className="countdown-complete__script gold-text">Today Is The Day!</p>
+          <p className="countdown-complete__text">
+            We are celebrating the beginning of our forever together.
+          </p>
+        </div>
+      ) : (
+        <div className="countdown-grid" role="timer" aria-live="off">
+          <CountdownUnit value={timeLeft.days} label="Days" />
+          <span className="countdown-divider" aria-hidden="true" />
+          <CountdownUnit value={timeLeft.hours} label="Hours" />
+          <span className="countdown-divider" aria-hidden="true" />
+          <CountdownUnit value={timeLeft.minutes} label="Minutes" />
+          <span className="countdown-divider" aria-hidden="true" />
+          <CountdownUnit value={timeLeft.seconds} label="Seconds" />
+        </div>
+      )}
+    </motion.section>
   )
 }

@@ -1,74 +1,58 @@
-import React, { useState } from 'react'
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
+import React, { useState, useCallback, useRef } from 'react'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { invitationData } from './data/invitationData'
-import openingBackdrop from './assets/images/opening-backdrop.jpg'
+import insideBackdrop from './assets/images/inside-bg.jpg'
 import { GoldSvgDefs } from './components/BotanicalOrnaments'
-import OpeningScreen from './components/OpeningScreen'
-import InvitationCard from './components/InvitationCard'
-import Countdown from './components/Countdown'
-import CoupleGallery from './components/CoupleGallery'
-import EventDetails from './components/EventDetails'
-import RSVPForm from './components/RSVPForm'
-import FinalSection from './components/FinalSection'
+import FrontPage from './components/FrontPage'
+import InvitationPage from './components/InvitationPage'
 import MusicPlayer from './components/MusicPlayer'
 
 export default function App() {
-  const [isOpened, setIsOpened] = useState(false)
+  const [entered, setEntered] = useState(false)
+  const musicRef = useRef(null)
 
-  const handleOpenComplete = () => {
-    setIsOpened(true)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  const handleStartMusic = useCallback(() => {
+    musicRef.current?.start()
+  }, [])
 
-  const handleReplayOpening = () => {
-    setIsOpened(false)
+  const handleEnterInvitation = useCallback(() => {
+    setEntered(true)
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }
+  }, [])
+
+  const handleReplay = useCallback(() => {
+    setEntered(false)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
 
   return (
     <MotionConfig reducedMotion="user">
       <GoldSvgDefs />
 
-      <AnimatePresence>
-        {!isOpened && (
-          <OpeningScreen
-            key="opening-screen"
+      <AnimatePresence mode="wait">
+        {!entered ? (
+          <FrontPage
+            key="front-page"
             data={invitationData}
-            backdropImage={openingBackdrop}
-            onComplete={handleOpenComplete}
+            backdropImage={insideBackdrop}
+            onUserInteractStartMusic={handleStartMusic}
+            onEnterInvitation={handleEnterInvitation}
+          />
+        ) : (
+          <InvitationPage
+            key="invitation-page"
+            data={invitationData}
+            backdropImage={insideBackdrop}
+            onReplay={handleReplay}
           />
         )}
       </AnimatePresence>
 
-      {isOpened && (
-        <motion.main
-          className="main-experience"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <nav className="quick-nav" aria-label="Invitation sections">
-            <div className="quick-nav__inner">
-              <a href="#invitation" className="quick-nav__link">Invitation</a>
-              <a href="#countdown" className="quick-nav__link">Countdown</a>
-              <a href="#gallery" className="quick-nav__link">Gallery</a>
-              <a href="#details" className="quick-nav__link">Location</a>
-              <a href="#rsvp" className="quick-nav__link">RSVP</a>
-            </div>
-          </nav>
-
-          <InvitationCard data={invitationData} />
-          <Countdown data={invitationData} />
-          <CoupleGallery data={invitationData} />
-          <EventDetails data={invitationData} />
-          <RSVPForm data={invitationData} />
-          <FinalSection data={invitationData} onReplayOpening={handleReplayOpening} />
-        </motion.main>
-      )}
-
+      {/* Persists smoothly across front-page -> inside-invitation transition */}
       <MusicPlayer
-        audioUrl={invitationData.audio.backgroundMusicUrl}
-        trackTitle={invitationData.audio.trackTitle}
+        ref={musicRef}
+        src={invitationData.audio.src}
+        label={invitationData.audio.label}
       />
     </MotionConfig>
   )
